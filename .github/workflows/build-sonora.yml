@@ -31,7 +31,7 @@ jobs:
         with:
           accept-android-sdk-licenses: true
           log-accepted-android-sdk-licenses: false
-          packages: 'platform-tools platforms;android-37'
+          packages: 'platform-tools'
 
       - name: Download Metrolist
         run: |
@@ -54,11 +54,13 @@ jobs:
             cp -a overlay/. upstream/
           else
             ROOT=$(find overlay -name settings.gradle.kts -print -quit)
+
             if [ -z "$ROOT" ]; then
               echo "ERROR: Could not find Sonora source project"
               find overlay -maxdepth 3 -type f
               exit 1
             fi
+
             cp -a "$(dirname "$ROOT")"/. upstream/
           fi
 
