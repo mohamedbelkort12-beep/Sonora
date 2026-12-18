@@ -2,18 +2,19 @@
 name: Build Sonora APK
 
 'on':
-  workflow_dispatch:
   push:
     branches:
       - main
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
   build:
+    name: Build Sonora
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
 
     steps:
       - name: Checkout repository
@@ -25,27 +26,49 @@ jobs:
           distribution: temurin
           java-version: '25'
 
-            - name: Set up Android SDK
+      - name: Set up Android SDK
         uses: android-actions/setup-android@v4
         with:
           accept-android-sdk-licenses: true
           log-accepted-android-sdk-licenses: false
+          packages: 'platform-tools platforms;android-37'
 
+      - name: Download Metrolist
+        run: |
+          git clone --depth 1 --recurse-submodules https://github.com/MetrolistGroup/Metrolist.git upstream
 
-      - name: Download Metrolist source
-        run: git clone --depth 1 --recurse-submodules https://github.com/MetrolistGroup/Metrolist.git upstream
-
-      - name: Apply Sonora modifications
+      - name: Extract Sonora files
         run: |
           mkdir -p overlay
+
+          if [ ! -f "Sonora-source-modified.zip" ]; then
+            echo "ERROR: Sonora-source-modified.zip not found"
+            exit 1
+          fi
+
           unzip -q Sonora-source-modified.zip -d overlay
-          cp -a overlay/Sonora/. upstream/
 
-      - name: Build APK
+          if [ -d "overlay/Sonora" ]; then
+            cp -a overlay/Sonora/. upstream/
+          elif [ -f "overlay/settings.gradle.kts" ]; then
+            cp -a overlay/. upstream/
+          else
+            ROOT=$(find overlay -name settings.gradle.kts -print -quit)
+            if [ -z "$ROOT" ]; then
+              echo "ERROR: Could not find Sonora source project"
+              find overlay -maxdepth 3 -type f
+              exit 1
+            fi
+            cp -a "$(dirname "$ROOT")"/. upstream/
+          fi
+
+      - name: Build Sonora APK
         working-directory: upstream
-        run: ./gradlew :androidApp:assembleStandardDebug --no-daemon
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon :androidApp:assembleStandardDebug
 
-      - name: Upload APK
+      - name: Upload Sonora APK
         uses: actions/upload-artifact@v4
         with:
           name: Sonora-debug-APK
